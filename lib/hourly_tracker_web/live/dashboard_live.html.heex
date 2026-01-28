@@ -1,0 +1,88 @@
+<div class="mx-auto max-w-4xl p-4">
+  <!-- Header -->
+  <div class="flex justify-between items-center border-b border-gray-200 dark:border-slate-800 pb-4 mb-8">
+    <div>
+      <h1 class="text-2xl font-bold dark:text-white">
+        Good <%= time_of_day(@now) %>, <%= @current_user.name || @current_user.username %>
+      </h1>
+    </div>
+    <div class="text-right">
+      <div class="text-3xl font-mono dark:text-gray-200">
+        <%= Calendar.strftime(@now, "%H:%M") %>
+      </div>
+      <div class="text-sm text-gray-500 dark:text-gray-400">
+        <%= Calendar.strftime(@now, "%A, %d %b") %>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Session / Clock In -->
+  <div class="mb-12">
+    <%= if @active_session do %>
+      <div class="flex flex-col items-center justify-center space-y-6">
+        
+        <!-- ThreeJS Focus Animation in separate circle -->
+        <div class="w-64 h-64 rounded-full overflow-hidden border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 flex items-center justify-center relative">
+            <div id="focus-visual" phx-hook="ThreeFocus" phx-update="ignore" class="w-full h-full"></div>
+        </div>
+
+        <!-- Timer Display -->
+        <div class="text-5xl font-mono font-bold text-gray-800 dark:text-white tracking-wider">
+            <%= format_duration(DateTime.diff(@now, @active_session.started_at)) %>
+        </div>
+        
+        <div class="text-center">
+          <h3 class="text-gray-500 dark:text-gray-400 uppercase tracking-widest text-sm">Working on</h3>
+          <p class="text-2xl font-bold mt-1 text-gray-900 dark:text-white"><%= @active_session.intent_note %></p>
+        </div>
+
+        <button phx-click="clock_out" class="px-6 py-2 bg-red-600 text-white rounded font-medium hover:bg-red-700 transition-colors">
+          STOP SESSION
+        </button>
+      </div>
+    <% else %>
+      <div class="bg-white dark:bg-slate-800 p-6 rounded border border-gray-200 dark:border-slate-700">
+        <form phx-submit="clock_in" class="flex gap-4">
+          <input type="text" name="intent" value={@intent} phx-keyup="update_intent" phx-value-value={@intent} placeholder="What are you working on?" class="flex-grow p-3 border border-gray-300 dark:border-slate-600 rounded text-lg text-gray-900 dark:text-white bg-white dark:bg-slate-900 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" autocomplete="off" required />
+          <button type="submit" class="px-6 py-3 bg-blue-600 text-white font-bold rounded hover:bg-blue-700 transition-colors">
+            START
+          </button>
+        </form>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- Timeline -->
+  <div>
+    <h2 class="text-xl font-bold mb-4 dark:text-white">Today's Timeline</h2>
+
+    <div id="timeline" phx-update="stream" class="space-y-4">
+      <div :for={{id, session} <- @streams.todays_sessions} id={id} class="flex gap-4 p-4 border border-gray-200 dark:border-slate-700 rounded relative dark:bg-slate-800/50">
+         <!-- Simple status indicator -->
+         <div class={"w-1 h-full absolute left-0 top-0 bottom-0 rounded-l " <> (if session.status == "active", do: "bg-green-500", else: "bg-gray-300 dark:bg-slate-600")}></div>
+         
+         <div class="flex-grow pl-2">
+            <div class="flex justify-between items-start">
+               <span class="font-mono text-gray-500 dark:text-gray-400">
+                 <%= Calendar.strftime(session.started_at, "%H:%M") %> - 
+                 <%= if session.ended_at do %>
+                   <%= Calendar.strftime(session.ended_at, "%H:%M") %>
+                 <% else %>
+                   Now
+                 <% end %>
+               </span>
+               <span class="px-2 py-0.5 text-xs uppercase font-bold bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 rounded">
+                 <%= session.status %>
+               </span>
+            </div>
+            <p class="text-lg font-medium mt-1 dark:text-gray-200"><%= session.intent_note %></p>
+            <%= if session.duration_seconds do %>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Duration: <%= format_duration_sec(session.duration_seconds) %>
+              </p>
+            <% end %>
+         </div>
+      </div>
+    </div>
+  </div>
+</div>
